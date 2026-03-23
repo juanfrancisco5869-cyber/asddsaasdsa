@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoleiManager Pro - Elite Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: black; color: white; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #111; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .role-active { background-color: #2563eb !important; color: white !important; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4); }
+        
+        /* Loading Screen Styles */
+        #loading-screen {
+            position: fixed; inset: 0; background: black; z-index: 999;
+            display: flex; flex-direction: column; items-center: center; justify-content: center;
+            transition: opacity 0.5s ease-out;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid #1e293b; border-top-color: #2563eb;
+            border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 6px; cursor: pointer; background: #1f2937; border-radius: 10px; }
+        input[type=range]::-webkit-slider-thumb { height: 18px; width: 18px; border-radius: 50%; background: #2563eb; cursor: pointer; -webkit-appearance: none; margin-top: -6px; }
+        .switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #374151; transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #2563eb; }
+        input:checked + .slider:before { transform: translateX(20px); }
+    </style>
+</head>
+<body class="overflow-hidden">
+
+    <!-- Pantalla de Carga Inicial -->
+    <div id="loading-screen">
+        <div class="spinner mb-4"></div>
+        <p class="text-[10px] font-black uppercase tracking-[0.3em] text-blue-500 animate-pulse">Conectando con VoleiPro...</p>
+        <p id="loading-error" class="hidden text-red-500 text-[10px] mt-4 uppercase font-bold text-center px-6"></p>
+    </div>
+
+    <div id="app" class="h-screen flex flex-col md:flex-row">
+        <!-- Pantalla de Login -->
+        <div id="login-screen" class="fixed inset-0 z-[100] bg-black flex items-center justify-center p-6 text-white">
+            <div class="w-full max-w-md bg-gray-900 border border-gray-800 rounded-[40px] p-10 shadow-2xl text-center">
+                <i data-lucide="activity" class="mx-auto text-blue-600 mb-4 w-14 h-14"></i>
+                <h1 class="text-3xl font-black italic tracking-tighter uppercase mb-1">VOLEI<span class="text-blue-500">PRO</span></h1>
+                <p class="text-gray-500 text-[10px] font-black tracking-[0.3em] uppercase mb-10">Management Elite</p>
+                
+                <div class="bg-black p-1 rounded-2xl flex mb-8 border border-gray-800">
+                    <button type="button" id="btn-role-player" onclick="setLoginRole('player')" class="flex-1 py-3 rounded-xl font-black text-[10px] transition-all uppercase tracking-widest role-active">JUGADORA</button>
+                    <button type="button" id="btn-role-coach" onclick="setLoginRole('coach')" class="flex-1 py-3 rounded-xl font-black text-[10px] transition-all uppercase tracking-widest text-gray-400">ENTRENADOR</button>
+                </div>
+
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-6">
+                    <div id="player-select-container">
+                        <select id="login-player-id" class="w-full bg-black border border-gray-800 p-4 rounded-2xl outline-none focus:border-blue-600 font-bold text-white text-center uppercase tracking-widest">
+                            <option value="">Cargando plantilla...</option>
+                        </select>
+                    </div>
+                    <div id="coach-password-container" class="hidden">
+                        <input type="password" id="login-password" placeholder="CLAVE DE ACCESO" class="w-full bg-black border border-gray-800 p-4 rounded-2xl outline-none focus:border-blue-600 font-bold text-white text-center tracking-widest">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 py-4 rounded-2xl font-black text-white shadow-xl uppercase tracking-tighter active:scale-95">ACCEDER AL PANEL</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="hidden w-64 border-r border-gray-800 p-6 md:flex flex-col gap-8 bg-gray-950 overflow-y-auto">
+            <div class="flex items-center gap-3 px-2">
+                <i data-lucide="activity" class="text-blue-600"></i>
+                <h2 class="text-lg font-black italic tracking-tighter uppercase">VOLEI<span class="text-blue-500">PRO</span></h2>
+            </div>
+            <nav class="space-y-1 flex-1" id="nav-links"></nav>
+            <button onclick="location.reload()" class="flex items-center gap-3 px-4 py-3 rounded-xl text-red-500 hover:bg-red-500/10 font-black text-[10px] uppercase transition-all mt-auto tracking-widest">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Salir
+            </button>
+        </aside>
+
+        <!-- Main Content -->
+        <main id="main-content" class="hidden flex-1 flex flex-col h-screen overflow-hidden">
+            <header class="h-16 border-b border-gray-800 flex items-center justify-between px-8 bg-black/50 backdrop-blur-md">
+                <h2 id="current-tab-title" class="text-xs font-black uppercase tracking-widest text-gray-500">DASHBOARD</h2>
+                <div class="flex items-center gap-4">
+                    <span id="user-display-name" class="text-[10px] font-black text-blue-500 uppercase tracking-widest">---</span>
+                    <div class="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center shadow-inner"><i data-lucide="user" class="w-4 h-4 text-gray-400"></i></div>
+                </div>
+            </header>
+            <div id="content-area" class="flex-1 overflow-y-auto p-8 custom-scrollbar"></div>
+        </main>
+    </div>
+
+    <!-- Modales -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
+        <div id="modal-content" class="bg-gray-900 border border-gray-800 rounded-[40px] w-full max-w-2xl p-8 relative animate-fade-in max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-gray-500 hover:text-white"><i data-lucide="x"></i></button>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div id="notification" class="hidden fixed top-6 right-6 z-[300] px-6 py-3 rounded-2xl shadow-2xl font-black text-[10px] uppercase animate-fade-in"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, onSnapshot, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- ESTADO ---
+        let db, auth, appId = typeof __app_id !== 'undefined' ? __app_id : 'volei-manager-pro';
+        let loginRole = 'player', userRole = null, activeTab = 'dashboard', wellnessMode = 'form';
+        let players = [], events = [], wellnessRecords = [], medicalRecords = [], testResults = [], physicalTests = [], nutritionRecords = [], resources = [], feedback = [], announcements = [];
+        let expandedPlayerId = null;
+        let currentPlayerIdentity = null;
+        let wellnessFilterPlayer = 'Global';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBVbvTSq90vDAR9dUjRGxncxrpPN2bbxbQ",
+            authDomain: "voleimanager.firebaseapp.com",
+            projectId: "voleimanager",
+            storageBucket: "voleimanager.firebasestorage.app",
+            messagingSenderId: "196130277808",
+            appId: "1:196130277808:web:cd853215a8e51da025ae75"
+        };
+
+        const initFirebase = async () => {
+            try {
+                let config = firebaseConfig;
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    config = JSON.parse(__firebase_config);
+                }
+                const app = initializeApp(config);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Esperamos la autenticación de forma asíncrona antes de seguir
+                const startAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (e) {
+                        console.error("Auth Error:", e);
+                        // Fallback anónimo si el token falla
+                        await signInAnonymously(auth).catch(err => {
+                            showLoadingError("Error de conexión con el servidor. Verifica tu internet.");
+                        });
+                    }
+                };
+
+                await startAuth();
+
+                onAuthStateChanged(auth, (u) => {
+                    if (u) {
+                        startSyncing();
+                        // Ocultamos la pantalla de carga tras un pequeño delay para asegurar renderizado
+                        setTimeout(() => {
+                            document.getElementById('loading-screen').style.opacity = '0';
+                            setTimeout(() => document.getElementById('loading-screen').style.display = 'none', 500);
+                        }, 1000);
+                    }
+                });
+
+            } catch (e) { 
+                console.error("Init error:", e);
+                showLoadingError("No se pudo inicializar la aplicación. Intenta refrescar.");
+            }
+        };
+
+        function showLoadingError(msg) {
+            const err = document.getElementById('loading-error');
+            err.innerText = msg;
+            err.classList.remove('hidden');
+        }
+
+        initFirebase();
+
+        function startSyncing() {
+            const collections = [
+                { n: 'players', s: d => { players = d; updatePlayerSelect(); } },
+                { n: 'events', s: d => events = d },
+                { n: 'wellness', s: d => wellnessRecords = d },
+                { n: 'medical_records', s: d => medicalRecords = d },
+                { n: 'test_results', s: d => testResults = d },
+                { n: 'physical_tests', s: d => physicalTests = d },
+                { n: 'nutrition_records', s: d => nutritionRecords = d },
+                { n: 'resources', s: d => resources = d },
+                { n: 'announcements', s: d => announcements = d },
+                { n: 'feedback', s: d => feedback = d }
+            ];
+            collections.forEach(c => {
+                onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', c.n), snap => {
+                    c.s(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+                    renderTab();
+                }, (err) => {
+                    console.error(`Error de sincronización en ${c.n}:`, err);
+                    notify(`Error de datos en ${c.n}`, "error");
+                });
+            });
+        }
+
+        window.setLoginRole = (r) => {
+            loginRole = r;
+            document.getElementById('btn-role-player').className = `flex-1 py-3 rounded-xl font-black text-[10px] uppercase ${r === 'player' ? 'role-active' : 'text-gray-400'}`;
+            document.getElementById('btn-role-coach').className = `flex-1 py-3 rounded-xl font-black text-[10px] uppercase ${r === 'coach' ? 'role-active' : 'text-gray-400'}`;
+            document.getElementById('player-select-container').classList.toggle('hidden', r === 'coach');
+            document.getElementById('coach-password-container').classList.toggle('hidden', r === 'player');
+        };
+
+        window.handleLogin = (e) => {
+            e.preventDefault();
+            if (loginRole === 'coach') {
+                if (document.getElementById('login-password').value === 'admin123') { userRole = 'coach'; finishLogin("Staff Técnico"); }
+                else notify("Error clave", "error");
+            } else {
+                const pId = document.getElementById('login-player-id').value;
+                const p = players.find(x => x.id === pId);
+                if (p) { userRole = 'player'; currentPlayerIdentity = p; finishLogin(p.name); }
+                else notify("Selecciona perfil", "error");
+            }
+        };
+
+        function finishLogin(name) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('sidebar').classList.remove('hidden');
+            document.getElementById('main-content').classList.remove('hidden');
+            document.getElementById('user-display-name').innerText = name.toUpperCase();
+            renderSidebar(); renderTab();
+        }
+
+        function updatePlayerSelect() {
+            const s = document.getElementById('login-player-id');
+            if (s) {
+                if (players.length === 0) {
+                    s.innerHTML = '<option value="">SIN JUGADORAS REGISTRADAS</option>';
+                } else {
+                    s.innerHTML = '<option value="">¿QUIÉN ERES?</option>' + players.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+                }
+            }
+        }
+
+        const tabs = [
+            { id: 'dashboard', icon: 'activity', label: 'Panel' },
+            { id: 'calendar', icon: 'calendar', label: 'Calendario' },
+            { id: 'medical', icon: 'stethoscope', label: 'Área Médica' },
+            { id: 'nutrition', icon: 'apple', label: 'Nutrición' },
+            { id: 'physical', icon: 'zap', label: 'Físico' },
+            { id: 'wellness', icon: 'heart', label: 'Bienestar / RPE' },
+            { id: 'players', icon: 'users', label: 'Plantilla', admin: true },
+            { id: 'resources', icon: 'folder', label: 'Recursos' },
+            { id: 'announcements', icon: 'bell', label: 'Avisos' },
+            { id: 'feedback', icon: 'message-square', label: 'Buzón' }
+        ];
+
+        function renderSidebar() {
+            const nav = document.getElementById('nav-links');
+            nav.innerHTML = tabs.filter(t => !t.admin || userRole === 'coach').map(t => `
+                <button onclick="setActiveTab('${t.id}')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all ${activeTab === t.id ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-400 hover:bg-gray-800'}">
+                    <div class="flex items-center gap-3"><i data-lucide="${t.icon}" class="w-4 h-4"></i> <span class="text-[10px] font-black uppercase tracking-widest">${t.label}</span></div>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        window.setActiveTab = (id) => { activeTab = id; document.getElementById('current-tab-title').innerText = id.toUpperCase(); renderSidebar(); renderTab(); };
+
+        const getEventColor = (type) => {
+            switch(type) {
+                case 'Entrenamiento': return 'bg-emerald-500/20 border-emerald-500 text-emerald-400';
+                case 'Partido': return 'bg-amber-500/20 border-amber-500 text-amber-400';
+                case 'Taller': return 'bg-blue-500/20 border-blue-500 text-blue-400';
+                case 'Psicología': return 'bg-purple-500/20 border-purple-500 text-purple-400';
+                case 'Análisis de video': return 'bg-indigo-500/20 border-indigo-500 text-indigo-400';
+                default: return 'bg-gray-500/20 border-gray-500 text-gray-400';
+            }
+        };
+
+        function renderTab() {
+            const container = document.getElementById('content-area');
+            if (!container) return;
+            let html = `<div class="animate-fade-in space-y-8">`;
+            
+            switch(activeTab) {
+                case 'dashboard':
+                    const totalRPE = wellnessRecords.reduce((acc, r) => acc + Number(r.rpe || 0), 0);
+                    const avgRPE = wellnessRecords.length > 0 ? (totalRPE / wellnessRecords.length).toFixed(1) : '0';
+
+                    html += `<div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div class="bg-blue-600 p-8 rounded-[32px] text-center shadow-xl border border-blue-400/30">
+                            <p class="text-[10px] font-black uppercase text-blue-100 opacity-80 mb-1">RPE Global Equipo</p>
+                            <h4 class="text-4xl font-black text-white">${avgRPE}</h4>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-8 rounded-[32px] text-center shadow-lg">
+                            <p class="text-[10px] font-black uppercase text-gray-500">Lesionadas</p>
+                            <h4 class="text-4xl font-black text-red-500">${medicalRecords.filter(r=>r.status!=='Alta médica').length}</h4>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-8 rounded-[32px] text-center shadow-lg">
+                            <p class="text-[10px] font-black uppercase text-gray-500">Eventos Mes</p>
+                            <h4 class="text-4xl font-black text-blue-500">${events.length}</h4>
+                        </div>
+                    </div>`;
+                    break;
+
+                case 'calendar':
+                    html += `<div class="flex justify-between items-center"><h3 class="text-2xl font-black italic uppercase tracking-tighter">Calendario de Equipo</h3>${userRole === 'coach' ? `<button onclick="openAddEvent()" class="bg-blue-600 px-6 py-2 rounded-xl font-black text-xs uppercase flex items-center gap-2 shadow-lg"><i data-lucide="plus" class="w-4 h-4"></i> Añadir</button>` : ''}</div>
+                    <div class="bg-gray-900 rounded-[32px] border border-gray-800 p-6 grid grid-cols-7 gap-1 shadow-2xl">
+                        ${Array.from({length: 31}, (_,i)=>i+1).map(d => {
+                            const dateStr = `-${String(d).padStart(2,'0')}`;
+                            const evs = events.filter(e => e.date && e.date.endsWith(dateStr));
+                            return `<div class="min-h-[120px] p-2 border border-gray-800 group relative">
+                                <span class="text-[10px] font-black text-gray-600 mb-2 block">${d}</span>
+                                <div class="space-y-1">${evs.map(e => `
+                                    <div class="text-[8px] p-1 rounded font-black border-l-2 flex justify-between items-center group/item ${getEventColor(e.type)}">
+                                        <span class="truncate cursor-pointer" onclick="${userRole === 'coach' ? `openAddEvent('${e.id}')` : ''}">${e.type}</span>
+                                        ${userRole === 'coach' ? `
+                                            <div class="flex gap-1 opacity-0 group-hover/item:opacity-100 transition-opacity">
+                                                <button onclick="openAddEvent('${e.id}')" class="text-blue-400"><i data-lucide="edit-3" class="w-2.5 h-2.5"></i></button>
+                                                <button onclick="deleteDocItem('events', '${e.id}')" class="text-red-500"><i data-lucide="x" class="w-2.5 h-2.5"></i></button>
+                                            </div>
+                                        ` : ''}
+                                    </div>`).join('')}</div>
+                            </div>`;
+                        }).join('')}
+                    </div>`;
+                    break;
+
+                case 'medical':
+                    html += `<div class="flex justify-between items-center mb-6"><h3 class="text-2xl font-black italic uppercase text-red-500">Área Médica</h3>${userRole === 'coach' ? `<button onclick="openAddMedical()" class="bg-red-600 px-6 py-2 rounded-xl font-black text-xs uppercase flex items-center gap-2 shadow-lg"><i data-lucide="plus" class="w-4 h-4"></i> Nuevo</button>` : ''}</div>
+                    <div class="space-y-4">
+                        ${medicalRecords.map(r => `<div class="bg-gray-900 p-6 rounded-[32px] border-l-8 ${r.status === 'Alta médica' ? 'border-l-green-600' : 'border-l-red-600'} shadow-lg group relative"><h5 class="font-black text-lg">${r.playerName}</h5><p class="text-sm text-gray-400 italic">"${r.description}"</p><div class="flex justify-between mt-4 items-center">${userRole === 'coach' && r.status !== 'Alta médica' ? `<button onclick="updateMedicalStatus('${r.id}', 'Alta médica')" class="bg-green-600 px-4 py-1.5 rounded-xl text-[10px] font-black uppercase">Dar Alta</button>` : '<span></span>'}
+                        ${userRole === 'coach' ? `<div class="flex gap-4"><button onclick="openAddMedical('${r.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteDocItem('medical_records','${r.id}')" class="text-gray-700 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}</div></div>`).join('')}
+                    </div>`;
+                    break;
+
+                case 'wellness':
+                    html += `<div class="flex bg-gray-900 p-1 rounded-2xl border border-gray-800 w-fit mb-8 mx-auto shadow-xl">
+                        <button onclick="setWellnessMode('form')" class="px-6 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${wellnessMode === 'form' ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-500'}">Reporte</button>
+                        <button onclick="setWellnessMode('history')" class="px-6 py-2 rounded-xl text-[10px] font-black uppercase transition-all ${wellnessMode === 'history' ? 'bg-blue-600 text-white shadow-lg' : 'text-gray-500'}">Historial y Estadísticas</button>
+                    </div><div id="wellness-sub-content"></div>`;
+                    break;
+
+                case 'physical':
+                    html += `<div class="flex justify-between items-center mb-6"><h3 class="text-2xl font-black italic uppercase">Evaluación Física</h3>${userRole === 'coach' ? `<div class="flex gap-2"><button onclick="openAddResult()" class="bg-blue-600 px-4 py-2 rounded-xl font-black text-xs uppercase shadow-lg">Marca</button><button onclick="openAddTest()" class="bg-gray-800 px-4 py-2 rounded-xl font-black text-xs uppercase shadow-lg">Test</button></div>` : ''}</div>
+                    <div class="bg-gray-900 rounded-[32px] border border-gray-800 overflow-hidden shadow-2xl"><table class="w-full text-left text-sm"><thead class="bg-gray-950 text-gray-500 uppercase text-[10px] font-black"><tr><th class="p-4">Jugadora</th><th class="p-4">Test</th><th class="p-4">Marca</th><th class="p-4 text-right">Acciones</th></tr></thead><tbody class="divide-y divide-gray-800">
+                    ${testResults.map(r => `<tr><td class="p-4 font-bold uppercase text-[10px]">${r.playerName}</td><td class="p-4 text-gray-400 uppercase text-[10px]">${physicalTests.find(t => t.id === r.testId)?.name || '---'}</td><td class="p-4 text-blue-500 font-black">${r.value}</td><td class="p-4 text-right">
+                    ${userRole === 'coach' ? `<div class="flex justify-end gap-3"><button onclick="openAddResult('${r.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteDocItem('test_results', '${r.id}')" class="text-gray-700 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}</td></tr>`).join('')}
+                    </tbody></table></div>`;
+                    break;
+
+                case 'players':
+                    html += `<div class="flex justify-between items-center"><h3 class="text-2xl font-black italic uppercase">Gestión de Plantilla</h3><button onclick="openAddPlayer()" class="bg-blue-600 px-6 py-2 rounded-xl font-black text-xs uppercase flex items-center gap-2 shadow-xl"><i data-lucide="user-plus" class="w-4 h-4"></i> Alta</button></div>
+                    <div class="grid grid-cols-1 gap-4">${players.map(p => `
+                        <div class="bg-gray-900 border border-gray-800 rounded-[32px] p-6 shadow-lg overflow-hidden transition-all duration-300">
+                            <div class="flex items-center justify-between cursor-pointer group" onclick="togglePlayerExpand('${p.id}')">
+                                <div class="flex items-center gap-6">
+                                    <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-black bg-blue-600/10 text-blue-500">#${p.number}</div>
+                                    <div>
+                                        <p class="font-black text-lg text-white group-hover:text-blue-400 transition-colors uppercase">${p.name}</p>
+                                        <p class="text-[10px] text-gray-500 uppercase font-black">${p.position} | <span class="text-red-400 font-bold">${p.bloodType || 'S/D'}</span></p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                    ${userRole === 'coach' ? `<div class="flex gap-3 opacity-0 group-hover:opacity-100 transition-all"><button onclick="event.stopPropagation(); openAddPlayer('${p.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="event.stopPropagation(); deleteDocItem('players', '${p.id}')" class="text-gray-700 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}
+                                    <i data-lucide="chevron-down" class="w-5 h-5 text-gray-600 transform transition-transform ${expandedPlayerId === p.id ? 'rotate-180 text-blue-500' : ''}"></i>
+                                </div>
+                            </div>
+                            <div id="expand-${p.id}" class="${expandedPlayerId === p.id ? 'mt-8 pt-8 border-t border-gray-800 animate-fade-in' : 'hidden'}">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
+                                    <div><p class="text-[10px] font-black text-blue-500 uppercase mb-2 tracking-widest">Contacto</p><p class="text-gray-300">${p.email || 'N/A'}</p><p class="text-gray-300">${p.phone || 'N/A'}</p></div>
+                                    <div><p class="text-[10px] font-black text-red-500 uppercase mb-2 tracking-widest">Emergencia</p><p class="font-bold text-white">${p.emergencyName || 'N/A'}</p><p class="text-red-400 font-black">${p.emergencyPhone || 'N/A'}</p></div>
+                                    <div><p class="text-[10px] font-black text-yellow-500 uppercase mb-2 tracking-widest">Ficha</p><p class="text-lg font-black text-white">${p.bloodType || '---'}</p></div>
+                                </div>
+                            </div>
+                        </div>`).join('')}</div>`;
+                    break;
+
+                case 'nutrition':
+                    html += `<div class="flex justify-between items-center mb-6">
+                        <h3 class="text-2xl font-black italic uppercase text-blue-500">Nutrición</h3>
+                        ${userRole === 'coach' ? `<button onclick="openAddNutrition()" class="bg-blue-600 px-6 py-2 rounded-xl font-black text-xs uppercase shadow-lg">Registrar</button>` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        ${nutritionRecords.map(n => `
+                            <div class="bg-gray-900 p-6 rounded-[32px] border border-gray-800 shadow-lg relative group">
+                                <h5 class="font-black text-lg mb-4 uppercase">${n.playerName}</h5>
+                                <div class="grid grid-cols-3 gap-2 text-center">
+                                    <div class="bg-black p-2 rounded-xl"><p class="text-[8px] text-gray-500 uppercase">Peso</p><p class="font-black text-blue-500">${n.weight}kg</p></div>
+                                    <div class="bg-black p-2 rounded-xl"><p class="text-[8px] text-gray-500 uppercase">Grasa</p><p class="font-black text-red-500">${n.fat}%</p></div>
+                                    <div class="bg-black p-2 rounded-xl"><p class="text-[8px] text-gray-500 uppercase">Músculo</p><p class="font-black text-green-500">${n.muscle}%</p></div>
+                                </div>
+                                ${userRole === 'coach' ? `
+                                    <div class="absolute top-4 right-4 flex gap-3 opacity-0 group-hover:opacity-100 transition-all">
+                                        <button onclick="openAddNutrition('${n.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+                                        <button onclick="deleteDocItem('nutrition_records', '${n.id}')" class="text-gray-700 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `).join('')}
+                    </div>`;
+                    break;
+
+                case 'resources':
+                    html += `<div class="flex justify-between items-center mb-6"><h3 class="text-2xl font-black italic uppercase tracking-tighter">Recursos</h3>${userRole === 'coach' ? `<button onclick="openAddResource()" class="bg-blue-600 px-6 py-2 rounded-xl font-black text-xs uppercase shadow-lg">Añadir</button>` : ''}</div><div class="grid grid-cols-1 md:grid-cols-3 gap-6">${resources.map(r => `<div class="bg-gray-900 p-8 rounded-[40px] border border-gray-800 text-center shadow-xl group relative"><h5 class="font-black text-xs uppercase mb-4 tracking-widest">${r.title}</h5><a href="${r.url}" target="_blank" class="text-[10px] font-black bg-blue-600 px-6 py-2 rounded-xl uppercase">Ver</a>${userRole === 'coach' ? `<div class="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-all"><button onclick="openAddResource('${r.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteDocItem('resources', '${r.id}')" class="text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}</div>`).join('')}</div>`;
+                    break;
+
+                case 'announcements':
+                    html += `<div class="flex justify-between items-center mb-6"><h3 class="text-2xl font-black italic uppercase">Avisos</h3>${userRole === 'coach' ? `<button onclick="openAddAnnouncement()" class="bg-blue-600 px-6 py-2 rounded-xl font-black text-xs uppercase shadow-lg">Nuevo</button>` : ''}</div><div class="grid grid-cols-1 md:grid-cols-2 gap-6">${announcements.map(a => `<div class="bg-gray-900 p-8 rounded-[40px] border border-gray-800 group shadow-lg relative"><h4 class="text-xl font-black text-blue-500 uppercase mb-4 italic">${a.title}</h4><p class="text-sm text-gray-300 italic mb-4">"${a.content}"</p><div class="flex justify-between items-center"><span class="text-[8px] font-black text-gray-600 uppercase tracking-widest">${a.date}</span>${userRole === 'coach' ? `<div class="flex gap-3"><button onclick="openAddAnnouncement('${a.id}')" class="text-blue-500"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteDocItem('announcements', '${a.id}')" class="text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>` : ''}</div></div>`).join('')}</div>`;
+                    break;
+
+                case 'feedback':
+                    html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-8"><div class="bg-gray-900 p-8 rounded-[40px] border border-gray-800 shadow-2xl"><h3 class="text-2xl font-black uppercase italic mb-6">Buzón Anónimo</h3><textarea id="f-msg" placeholder="Tu mensaje anónimo..." class="w-full bg-black border border-gray-800 p-6 rounded-3xl h-64 outline-none text-white focus:border-blue-600 transition-all shadow-inner"></textarea><button onclick="saveFeedback()" class="w-full bg-blue-600 mt-6 py-6 rounded-[32px] font-black uppercase shadow-lg">Enviar</button></div><div class="space-y-4">${userRole === 'coach' ? feedback.map(f => `<div class="bg-gray-900 p-6 rounded-[32px] border border-gray-800 relative group"><p class="text-sm text-gray-300 italic">"${f.content}"</p><div class="flex justify-between items-center mt-4"><p class="text-[8px] font-black text-gray-600 uppercase">${f.date || '---'}</p><button onclick="deleteDocItem('feedback', '${f.id}')" class="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>`).join('') : '<div class="h-full flex flex-col items-center justify-center opacity-20 italic font-black text-xs uppercase gap-4"><i data-lucide="lock" class="w-12 h-12"></i> Solo Staff</div>'}</div></div>`;
+                    break;
+            }
+            html += `</div>`;
+            container.innerHTML = html; lucide.createIcons();
+            if (activeTab === 'wellness') renderWellnessSub();
+        }
+
+        window.togglePlayerExpand = (id) => { expandedPlayerId = (expandedPlayerId === id) ? null : id; renderTab(); };
+
+        function renderWellnessSub() {
+            const sub = document.getElementById('wellness-sub-content'); if (!sub) return;
+            if (wellnessMode === 'form') {
+                sub.innerHTML = `
+                <div class="max-w-3xl mx-auto space-y-8 pb-10 animate-fade-in">
+                    <div class="bg-gray-900/50 p-10 rounded-[40px] border border-gray-800 shadow-2xl">
+                        <h4 class="text-[12px] font-black text-blue-500 uppercase tracking-widest mb-10 text-center">Monitoreo (1: Muy Bien - 7: Muy Mal)</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+                            ${renderWellnessSlider("well-fatigue", "Fatiga", "Fresca", "Agotada")}
+                            ${renderWellnessSlider("well-sleep", "Sueño", "Excelente", "Pésimo")}
+                            ${renderWellnessSlider("well-mood", "Ánimo", "Excelente", "Deprimida")}
+                            ${renderWellnessSlider("well-pain", "Dolor", "Ninguno", "Mucho")}
+                            ${renderWellnessSlider("well-stress", "Estrés", "Relajada", "Muy Estresada")}
+                            ${renderWellnessSlider("well-hydration", "Hidratación", "Óptima", "Mala")}
+                        </div>
+                        <div class="mt-12 pt-10 border-t border-gray-800/50">
+                            ${renderWellnessSlider("well-rpe", "Carga RPE (1-10)", "Leve", "Extrema", 10)}
+                        </div>
+                    </div>
+
+                    <div class="bg-pink-900/10 p-10 rounded-[40px] border border-pink-500/20 shadow-xl">
+                        <div class="flex items-center justify-between mb-8">
+                            <h4 class="text-[10px] font-black text-pink-500 uppercase">Salud Femenina</h4>
+                            <div class="flex items-center gap-3 bg-black/40 px-4 py-2 rounded-full border border-pink-500/10">
+                                <span class="text-[8px] uppercase text-pink-300 font-black">Compartir con Staff</span>
+                                <label class="switch"><input type="checkbox" id="well-share-cycle" checked><span class="slider"></span></label>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                            <select id="well-cycle" onchange="window.updateCycleSuggestions(this.value)" class="w-full bg-black border border-pink-500/20 p-4 rounded-2xl text-xs uppercase font-black outline-none"><option value="No aplica">Fase: No aplica</option><option value="Menstrual">Fase Menstrual</option><option value="Folicular">Fase Folicular</option><option value="Ovulatoria">Fase Ovulatoria</option><option value="Luteal">Fase Luteal</option></select>
+                            <input type="date" id="well-period-start" class="w-full bg-black border border-pink-500/20 p-4 rounded-2xl text-xs text-white font-black outline-none">
+                            <input type="number" id="well-cycle-len" placeholder="Duración Ciclo (Días)" class="w-full bg-black border border-pink-500/20 p-4 rounded-2xl text-xs outline-none text-white">
+                            <input type="number" id="well-period-len" placeholder="Duración Periodo (Días)" class="w-full bg-black border border-pink-500/20 p-4 rounded-2xl text-xs outline-none text-white">
+                        </div>
+                        <div id="cycle-suggestions" class="hidden animate-fade-in bg-black/60 p-6 rounded-[32px] border border-pink-500/10"><p id="cycle-suggestion-text" class="text-xs text-gray-300 italic"></p></div>
+                    </div>
+                    <button onclick="window.saveWellness()" class="w-full bg-blue-600 py-6 rounded-[32px] font-black text-xl shadow-2xl active:scale-95 transition-all">ENVIAR REPORTE</button>
+                </div>`;
+            } else {
+                const targetRecords = wellnessFilterPlayer === 'Global' 
+                    ? wellnessRecords 
+                    : wellnessRecords.filter(r => r.playerName === wellnessFilterPlayer);
+
+                const getAvg = (field) => {
+                    const valid = targetRecords.filter(r => r[field]);
+                    return valid.length > 0 ? (valid.reduce((a, b) => a + Number(b[field]), 0) / valid.length).toFixed(1) : '-';
+                };
+
+                const stats = {
+                    rpe: getAvg('rpe'),
+                    fatigue: getAvg('fatigue'),
+                    sleep: getAvg('sleep'),
+                    pain: getAvg('pain'),
+                    stress: getAvg('stress')
+                };
+
+                sub.innerHTML = `
+                <div class="space-y-8 animate-fade-in">
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+                        <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl shadow-lg">
+                            <select onchange="window.setWellnessFilter(this.value)" class="w-full bg-black border border-gray-700 p-2 rounded-xl text-[10px] font-black uppercase text-blue-500 outline-none">
+                                <option value="Global" ${wellnessFilterPlayer === 'Global' ? 'selected' : ''}>GLOBAL EQUIPO</option>
+                                ${players.map(p => `<option value="${p.name}" ${wellnessFilterPlayer === p.name ? 'selected' : ''}>${p.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="bg-blue-900/20 border border-blue-500/30 p-4 rounded-2xl text-center">
+                            <p class="text-[8px] font-black text-blue-400 uppercase">MEDIA RPE</p>
+                            <h5 class="text-2xl font-black">${stats.rpe}</h5>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl text-center">
+                            <p class="text-[8px] font-black text-gray-500 uppercase">FATIGA</p>
+                            <h5 class="text-2xl font-black text-orange-500">${stats.fatigue}</h5>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl text-center">
+                            <p class="text-[8px] font-black text-gray-500 uppercase">SUEÑO</p>
+                            <h5 class="text-2xl font-black text-indigo-500">${stats.sleep}</h5>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl text-center">
+                            <p class="text-[8px] font-black text-gray-500 uppercase">DOLOR</p>
+                            <h5 class="text-2xl font-black text-red-500">${stats.pain}</h5>
+                        </div>
+                        <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl text-center">
+                            <p class="text-[8px] font-black text-gray-500 uppercase">ESTRÉS</p>
+                            <h5 class="text-2xl font-black text-yellow-500">${stats.stress}</h5>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-900 rounded-[40px] border border-gray-800 overflow-x-auto shadow-2xl">
+                        <table class="w-full text-left text-[10px] min-w-[1200px]">
+                            <thead class="bg-gray-950 text-gray-500 font-black uppercase">
+                                <tr>
+                                    <th class="p-5">Fecha</th><th class="p-5">Jugadora</th><th class="p-5 text-center">RPE</th><th class="p-5 text-center">Fatiga</th><th class="p-5 text-center">Sueño</th><th class="p-5 text-center">Ánimo</th><th class="p-5 text-center">Dolor</th><th class="p-5 text-center">Estrés</th><th class="p-5 text-center">Hidrat.</th><th class="p-5">Ciclo (Dur/Per)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wellness-rows" class="divide-y divide-gray-800">
+                                ${targetRecords.sort((a,b) => b.timestamp - a.timestamp).map(r => `
+                                <tr class="hover:bg-gray-800/20 font-bold transition-all">
+                                    <td class="p-5 text-gray-400 uppercase text-[9px]">${r.date}</td>
+                                    <td class="p-5 uppercase">${r.playerName}</td>
+                                    <td class="p-5 text-center text-blue-500 font-black text-xs">${r.rpe || '-'}</td>
+                                    <td class="p-5 text-center text-orange-500">${r.fatigue || '-'}</td>
+                                    <td class="p-5 text-center text-indigo-400">${r.sleep || '-'}</td>
+                                    <td class="p-5 text-center text-purple-400">${r.mood || '-'}</td>
+                                    <td class="p-5 text-center text-red-500">${r.pain || '-'}</td>
+                                    <td class="p-5 text-center text-yellow-400">${r.stress || '-'}</td>
+                                    <td class="p-5 text-center text-emerald-400">${r.hydration || '-'}</td>
+                                    <td class="p-5 text-pink-400 font-black">
+                                        ${r.shareCycle ? `${r.cycle || 'N/A'} (${r.cycleLength || '-'}/${r.periodDuration || '-'})` : '<span class="opacity-30 italic font-normal text-[8px]">PRIVADO</span>'}
+                                    </td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`;
+            }
+            lucide.createIcons();
+        }
+
+        window.setWellnessFilter = (val) => { wellnessFilterPlayer = val; renderWellnessSub(); };
+
+        function renderWellnessSlider(id, l, lo, hi, mx = 7) {
+            return `<div class="space-y-4"><div class="flex justify-between items-center"><label class="text-[10px] font-black uppercase text-gray-500">${l}</label><span class="text-blue-500 font-black text-lg bg-blue-500/10 px-3 py-1 rounded-lg" id="${id}-val">${Math.ceil(mx/2)}</span></div><input type="range" id="${id}" min="1" max="${mx}" value="${Math.ceil(mx/2)}" oninput="document.getElementById('${id}-val').innerText = this.value" class="w-full"><div class="flex justify-between text-[8px] font-black uppercase text-gray-600 tracking-widest"><span>${lo} (1)</span><span>${hi} (${mx})</span></div></div>`;
+        }
+
+        window.setWellnessMode = (m) => { wellnessMode = m; renderTab(); };
+        window.updateCycleSuggestions = (phase) => {
+            const container = document.getElementById('cycle-suggestions'); const text = document.getElementById('cycle-suggestion-text');
+            if (phase === 'No aplica' || !container) { container?.classList.add('hidden'); return; }
+            container.classList.remove('hidden');
+            const hints = { 'Menstrual': "REPARACIÓN: Prioriza el descanso y la hidratación.", 'Folicular': "PICO DE FUERZA: Ideal para carga alta y potencia.", 'Ovulatoria': "RENDIMIENTO MÁXIMO: Nivel competitivo alto.", 'Luteal': "TECNIFICACIÓN: Enfoque en control y técnica." };
+            text.innerText = hints[phase] || "";
+        };
+
+        window.openAddEvent = (id = null) => {
+            const item = id ? events.find(x => x.id === id) : null;
+            showModal(`
+                <h3 class="text-xl font-black mb-8 uppercase tracking-widest text-blue-500">${id ? 'Editar' : 'Nuevo'} Evento</h3>
+                <div class="space-y-6">
+                    <input type="hidden" id="e-id" value="${id || ''}">
+                    <select id="e-type" class="w-full bg-black p-4 rounded-xl border border-gray-700 font-black text-sm uppercase outline-none"><option ${item?.type==='Entrenamiento'?'selected':''} value="Entrenamiento">Entrenamiento</option><option ${item?.type==='Partido'?'selected':''} value="Partido">Partido</option><option ${item?.type==='Taller'?'selected':''} value="Taller">Taller</option><option ${item?.type==='Psicología'?'selected':''} value="Psicología">Psicología</option><option ${item?.type==='Análisis de video'?'selected':''} value="Análisis de video">Análisis de video</option><option ${item?.type==='Otros'?'selected':''} value="Otros">Otros</option></select>
+                    <input id="e-date" type="date" value="${item?.date || ''}" class="w-full bg-black p-4 rounded-xl border border-gray-700 font-black text-white outline-none">
+                </div>
+                <button onclick="saveEvent()" class="w-full bg-blue-600 py-4 rounded-xl font-black mt-8 uppercase tracking-widest shadow-xl">${id ? 'Actualizar' : 'Añadir'}</button>
+            `);
+        };
+        
+        window.saveEvent = () => { 
+            const id = document.getElementById('e-id').value;
+            const type = document.getElementById('e-type').value, date = document.getElementById('e-date').value; 
+            if(date) saveDoc('events', {type, date}, closeModal, id); else notify("Selecciona una fecha", "error"); 
+        };
+
+        window.openAddPlayer = (id = null) => {
+            const item = id ? players.find(x => x.id === id) : null;
+            showModal(`
+                <h3 class="text-xl font-black mb-6 uppercase tracking-widest text-blue-500 text-center">${id ? 'Editar' : 'Alta'} Jugadora</h3>
+                <div class="space-y-4 max-h-[60vh] overflow-y-auto px-2 custom-scrollbar">
+                    <input type="hidden" id="p-id" value="${id || ''}">
+                    <div class="grid grid-cols-2 gap-4"><input id="p-name" value="${item?.name || ''}" placeholder="Nombre" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"><input id="p-num" value="${item?.number || ''}" type="number" placeholder="Dorsal" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"></div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <select id="p-pos" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"><option ${item?.position==='Punta'?'selected':''}>Punta</option><option ${item?.position==='Central'?'selected':''}>Central</option><option ${item?.position==='Opuesto'?'selected':''}>Opuesto</option><option ${item?.position==='Líbero'?'selected':''}>Líbero</option><option ${item?.position==='Colocador'?'selected':''}>Colocador</option></select>
+                        <select id="p-blood" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none font-black text-blue-400"><option value="">Sangre: S/D</option><option ${item?.bloodType==='A+'?'selected':''}>A+</option><option ${item?.bloodType==='A-'?'selected':''}>A-</option><option ${item?.bloodType==='B+'?'selected':''}>B+</option><option ${item?.bloodType==='B-'?'selected':''}>B-</option><option ${item?.bloodType==='AB+'?'selected':''}>AB+</option><option ${item?.bloodType==='AB-'?'selected':''}>AB-</option><option ${item?.bloodType==='O+'?'selected':''}>O+</option><option ${item?.bloodType==='O-'?'selected':''}>O-</option></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4"><input id="p-email" value="${item?.email || ''}" type="email" placeholder="Email" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"><input id="p-phone" value="${item?.phone || ''}" placeholder="Teléfono" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"></div>
+                    <p class="text-[8px] font-black text-red-500 uppercase tracking-widest pt-2">Emergencia</p>
+                    <div class="grid grid-cols-2 gap-4"><input id="p-e-name" value="${item?.emergencyName || ''}" placeholder="Nombre contacto" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"><input id="p-e-phone" value="${item?.emergencyPhone || ''}" placeholder="Teléfono contacto" class="w-full bg-black p-4 rounded-xl border border-gray-700 outline-none"></div>
+                </div>
+                <button onclick="savePlayer()" class="w-full bg-blue-600 py-5 rounded-2xl font-black mt-8 uppercase tracking-widest shadow-xl">${id ? 'Actualizar' : 'Registrar'}</button>
+            `);
+        };
+        
+        window.savePlayer = () => { 
+            const id = document.getElementById('p-id').value;
+            const n = document.getElementById('p-name').value; if(!n) return notify("El nombre es obligatorio", "error");
+            const data = { name: n, number: document.getElementById('p-num').value, position: document.getElementById('p-pos').value, bloodType: document.getElementById('p-blood').value, email: document.getElementById('p-email').value, phone: document.getElementById('p-phone').value, emergencyName: document.getElementById('p-e-name').value, emergencyPhone: document.getElementById('p-e-phone').value };
+            saveDoc('players', data, closeModal, id); 
+        };
+
+        window.openAddMedical = (id = null) => {
+            const item = id ? medicalRecords.find(x => x.id === id) : null;
+            showModal(`<h3 class="text-xl font-black mb-8 uppercase text-blue-500">${id?'Editar':'Nuevo'} Parte</h3><input type="hidden" id="m-id" value="${id||''}"><select id="m-player" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-4">${players.map(p=>`<option ${item?.playerName===p.name?'selected':''}>${p.name}</option>`).join('')}</select><textarea id="m-desc" placeholder="Descripción" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-8 h-32">${item?.description || ''}</textarea><button onclick="saveMedical()" class="w-full bg-red-600 py-4 rounded-xl font-black uppercase shadow-xl">Confirmar</button>`);
+        };
+        window.saveMedical = () => { 
+            const id = document.getElementById('m-id').value;
+            saveDoc('medical_records', {playerName: document.getElementById('m-player').value, description: document.getElementById('m-desc').value, status: id ? medicalRecords.find(x=>x.id===id).status : 'Activa'}, closeModal, id); 
+        };
+
+        window.openAddResult = (id = null) => {
+            const item = id ? testResults.find(x => x.id === id) : null;
+            showModal(`<h3 class="text-xl font-black mb-8 uppercase text-blue-500">${id?'Editar':'Nueva'} Marca</h3><input type="hidden" id="r-id" value="${id||''}"><select id="r-player" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-4">${players.map(p=>`<option ${item?.playerName===p.name?'selected':''}>${p.name}</option>`).join('')}</select><select id="r-test" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-4">${physicalTests.map(t=>`<option ${item?.testId===t.id?'selected':''} value="${t.id}">${t.name}</option>`).join('')}</select><input id="r-val" value="${item?.value||''}" type="number" placeholder="Resultado" class="w-full bg-black p-4 rounded-xl border border-gray-700 mb-8"><button onclick="saveResult()" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase shadow-xl">Guardar</button>`);
+        };
+        window.saveResult = () => { 
+            const id = document.getElementById('r-id').value;
+            saveDoc('test_results', {playerName: document.getElementById('r-player').value, testId: document.getElementById('r-test').value, value: document.getElementById('r-val').value}, closeModal, id); 
+        };
+
+        window.openAddResource = (id = null) => {
+            const item = id ? resources.find(x => x.id === id) : null;
+            showModal(`<h3 class="text-xl font-black mb-8 uppercase tracking-widest text-blue-500">${id?'Editar':'Nuevo'} Recurso</h3><input type="hidden" id="res-id" value="${id||''}"><input id="res-t" value="${item?.title||''}" placeholder="Título" class="w-full bg-black border border-gray-700 p-4 rounded-xl outline-none mb-4"><input id="res-u" value="${item?.url||''}" placeholder="Link (URL)" class="bg-black border border-gray-700 p-4 rounded-xl w-full outline-none mb-8"><button onclick="saveResource()" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase shadow-xl">Añadir</button>`);
+        };
+        window.saveResource = () => { 
+            const id = document.getElementById('res-id').value;
+            const t = document.getElementById('res-t').value, u = document.getElementById('res-u').value; if(t && u) saveDoc('resources', {title: t, url: u}, closeModal, id); 
+        };
+
+        window.openAddAnnouncement = (id = null) => {
+            const item = id ? announcements.find(x => x.id === id) : null;
+            showModal(`<h3 class="text-xl font-black mb-8 uppercase text-blue-500">${id?'Editar':'Nuevo'} Aviso</h3><input type="hidden" id="a-id" value="${id||''}"><input id="a-title" value="${item?.title||''}" placeholder="Título" class="w-full bg-black p-4 rounded-xl border border-gray-800 mb-4"><textarea id="a-content" placeholder="Mensaje..." class="w-full bg-black p-4 rounded-xl border border-gray-800 mb-8 h-32">${item?.content||''}</textarea><button onclick="saveAnnouncement()" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase">Publicar</button>`);
+        };
+        window.saveAnnouncement = () => { 
+            const id = document.getElementById('a-id').value;
+            const t = document.getElementById('a-title').value, c = document.getElementById('a-content').value; if(t && c) saveDoc('announcements', {title: t, content: c, date: id ? announcements.find(x=>x.id===id).date : new Date().toLocaleDateString()}, closeModal, id); 
+        };
+
+        window.openAddNutrition = (id = null) => {
+            const item = id ? nutritionRecords.find(x => x.id === id) : null;
+            showModal(`<h3 class="text-xl font-black mb-8 uppercase text-blue-500">${id?'Editar':'Nueva'} Ficha</h3><input type="hidden" id="n-id" value="${id||''}"><select id="n-player" class="w-full bg-black p-4 rounded-xl border border-gray-800 mb-4">${players.map(p => `<option ${item?.playerName===p.name?'selected':''} value="${p.name}">${p.name}</option>`).join('')}</select><div class="grid grid-cols-3 gap-2 mb-8"><input id="n-w" value="${item?.weight||''}" type="number" placeholder="Peso" class="bg-black border border-gray-700 p-4 rounded-xl w-full"><input id="n-f" value="${item?.fat||''}" type="number" placeholder="% G" class="bg-black border border-gray-700 p-4 rounded-xl w-full"><input id="n-m" value="${item?.muscle||''}" type="number" placeholder="% M" class="bg-black border border-gray-700 p-4 rounded-xl w-full"></div><button onclick="saveNutrition()" class="w-full bg-blue-600 py-4 rounded-xl font-black uppercase shadow-lg">Guardar</button>`);
+        };
+        window.saveNutrition = () => { 
+            const id = document.getElementById('n-id').value;
+            const pName = document.getElementById('n-player').value, w = document.getElementById('n-w').value, f = document.getElementById('n-f').value, m = document.getElementById('n-m').value;
+            if(!pName || !w) return notify("Completa los datos", "error");
+            saveDoc('nutrition_records', {playerName: pName, weight: w, fat: f, muscle: m, date: id ? nutritionRecords.find(x=>x.id===id).date : new Date().toLocaleDateString() }, closeModal, id); 
+        };
+
+        window.saveWellness = () => {
+            const d = { 
+                fatigue: document.getElementById('well-fatigue').value, sleep: document.getElementById('well-sleep').value, mood: document.getElementById('well-mood').value, pain: document.getElementById('well-pain').value, stress: document.getElementById('well-stress').value, hydration: document.getElementById('well-hydration').value, rpe: document.getElementById('well-rpe').value, cycle: document.getElementById('well-cycle').value, periodStart: document.getElementById('well-period-start').value, cycleLength: document.getElementById('well-cycle-len').value, periodDuration: document.getElementById('well-period-len').value, shareCycle: document.getElementById('well-share-cycle').checked, playerName: currentPlayerIdentity?.name || 'Staff', date: new Date().toLocaleDateString() 
+            };
+            saveDoc('wellness', d, () => notify("Reporte enviado"));
+        };
+
+        window.saveFeedback = () => { const m = document.getElementById('f-msg').value; if(m) saveDoc('feedback', {content: m, date: new Date().toLocaleDateString()}, () => { document.getElementById('f-msg').value = ''; notify("Enviado"); }); };
+
+        async function saveDoc(c, d, cb, id = null) { 
+            try { 
+                if(id) { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', c, id), d); } 
+                else { await addDoc(collection(db, 'artifacts', appId, 'public', 'data', c), { ...d, timestamp: Date.now() }); }
+                if (cb) cb(); notify(id ? "Actualizado" : "Guardado"); 
+            } catch(e) { notify("Error al guardar", "error"); } 
+        }
+
+        window.deleteDocItem = async (c, id) => { if(confirm("¿Eliminar este registro?")) { try { await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', c, id)); notify("Eliminado"); } catch(e) { notify("Error", "error"); } } };
+        window.updateMedicalStatus = async (id, s) => { try { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'medical_records', id), {status: s}); notify("Actualizado"); } catch(e) { notify("Error", "error"); } };
+        function notify(m, t = 'success') { const n = document.getElementById('notification'); n.innerText = m; n.className = `fixed top-6 right-6 z-[300] px-6 py-3 rounded-2xl shadow-2xl font-black text-[10px] uppercase ${t === 'error' ? 'bg-red-600 text-white' : 'bg-blue-600 text-white'}`; n.classList.remove('hidden'); setTimeout(() => n.classList.add('hidden'), 3000); }
+        function showModal(h) { document.getElementById('modal-overlay').classList.remove('hidden'); document.getElementById('modal-body').innerHTML = h; lucide.createIcons(); }
+        window.closeModal = () => document.getElementById('modal-overlay').classList.add('hidden');
+    </script>
+</body>
+</html>
